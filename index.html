@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🦖 DinoCalc — Prehistoric Calculator</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=VT323&display=swap');
+
+    :root {
+      --jungle-deep:    #0d1f0f;
+      --jungle-dark:    #122b14;
+      --jungle-mid:     #1a3d1d;
+      --jungle-stone:   #2b4a2e;
+      --moss:           #3d6b41;
+      --fern:           #4e8c53;
+      --leaf:           #6ab370;
+      --amber:          #c8a84b;
+      --amber-light:    #e8c96a;
+      --amber-glow:     #ffe085;
+      --red-dino:       #c0392b;
+      --red-dino-light: #e74c3c;
+      --display-bg:     #0a1a0c;
+      --text-bright:    #e8f5e0;
+      --text-dim:       #7aaa7e;
+      --shadow-dark:    rgba(0,0,0,0.7);
+      --shadow-green:   rgba(74,140,80,0.35);
+      --glow-amber:     rgba(200,168,75,0.5);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--jungle-deep);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'VT323', monospace;
+      overflow: hidden;
+    }
+
+    /* ── Animated jungle background ──────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 20% 80%, rgba(26,61,29,0.6) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 20%, rgba(13,31,15,0.8) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 50%, rgba(18,43,20,0.4) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Fireflies ────────────────────────────────────────────── */
+    .firefly {
+      position: fixed;
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--amber-glow);
+      box-shadow: 0 0 6px 2px var(--amber-glow);
+      animation: drift linear infinite;
+      pointer-events: none;
+      z-index: 1;
+    }
+    @keyframes drift {
+      0%   { transform: translate(0,0) scale(1);   opacity: 0; }
+      20%  { opacity: 1; }
+      50%  { transform: translate(var(--dx), var(--dy)) scale(1.4); opacity: 0.9; }
+      80%  { opacity: 0.4; }
+      100% { transform: translate(calc(var(--dx)*2), calc(var(--dy)*1.5)) scale(0.6); opacity: 0; }
+    }
+
+    /* ── Leaves falling ──────────────────────────────────────── */
+    .leaf-fall {
+      position: fixed;
+      font-size: 1.2rem;
+      opacity: 0;
+      animation: leafFall linear infinite;
+      pointer-events: none;
+      z-index: 1;
+    }
+    @keyframes leafFall {
+      0%   { transform: translateY(-40px) rotate(0deg);   opacity: 0; }
+      10%  { opacity: 0.7; }
+      90%  { opacity: 0.4; }
+      100% { transform: translateY(110vh) rotate(360deg); opacity: 0; }
+    }
+
+    /* ── App wrapper ──────────────────────────────────────────── */
+    .app {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 12px;
+    }
+
+    /* ── Walking Dino ─────────────────────────────────────────── */
+    .dino-walk-track {
+      width: 360px;
+      height: 48px;
+      overflow: hidden;
+      position: relative;
+    }
+    .dino-walker {
+      position: absolute;
+      font-size: 2rem;
+      bottom: 0;
+      animation: walkAcross 8s linear infinite;
+      filter: drop-shadow(0 2px 6px rgba(100,200,100,0.4));
+    }
+    @keyframes walkAcross {
+      0%   { left: -60px;  transform: scaleX(1);  }
+      48%  { left: 380px;  transform: scaleX(1);  }
+      50%  { left: 380px;  transform: scaleX(-1); }
+      98%  { left: -60px;  transform: scaleX(-1); }
+      100% { left: -60px;  transform: scaleX(1);  }
+    }
+
+    /* bounce feet */
+    .dino-walker span {
+      display: inline-block;
+      animation: dinoStep 0.4s ease-in-out infinite alternate;
+    }
+    @keyframes dinoStep {
+      0%   { transform: translateY(0)   rotate(-4deg); }
+      100% { transform: translateY(-5px) rotate(4deg);  }
+    }
+
+    /* ── Calculator card ──────────────────────────────────────── */
+    .calculator {
+      background:
+        linear-gradient(160deg, var(--jungle-mid) 0%, var(--jungle-dark) 60%, var(--jungle-deep) 100%);
+      border: 2px solid var(--moss);
+      border-radius: 24px;
+      padding: 24px 20px 20px;
+      width: 360px;
+      box-shadow:
+        0 0 0 1px rgba(74,140,80,0.15),
+        0 8px 32px var(--shadow-dark),
+        0 0 60px rgba(26,61,29,0.5),
+        inset 0 1px 0 rgba(106,179,112,0.2);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* stone texture overlay */
+    .calculator::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity: 0.5;
+      pointer-events: none;
+      border-radius: 24px;
+    }
+
+    /* ── Header ───────────────────────────────────────────────── */
+    .header {
+      text-align: center;
+      margin-bottom: 14px;
+      position: relative;
+    }
+    .header-logo {
+      font-size: 2.6rem;
+      line-height: 1;
+      animation: roar 4s ease-in-out infinite;
+      display: inline-block;
+      filter: drop-shadow(0 0 12px rgba(100,200,100,0.6));
+    }
+    @keyframes roar {
+      0%,100% { transform: scale(1)   rotate(0deg); }
+      10%      { transform: scale(1.15) rotate(-6deg); }
+      20%      { transform: scale(1.1)  rotate(6deg); }
+      30%      { transform: scale(1)    rotate(0deg); }
+    }
+    .header-title {
+      font-family: 'Caveat', cursive;
+      font-size: 1.5rem;
+      color: var(--leaf);
+      letter-spacing: 2px;
+      text-shadow: 0 0 12px rgba(106,179,112,0.5);
+      margin-top: 2px;
+    }
+    .header-sub {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+    }
+
+    /* ── Display ──────────────────────────────────────────────── */
+    .display-wrap {
+      background: var(--display-bg);
+      border: 1.5px solid var(--moss);
+      border-radius: 14px;
+      padding: 12px 16px 10px;
+      margin-bottom: 16px;
+      box-shadow:
+        inset 0 2px 12px rgba(0,0,0,0.8),
+        0 0 20px rgba(74,140,80,0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    /* scanline effect */
+    .display-wrap::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.08) 2px,
+        rgba(0,0,0,0.08) 4px
+      );
+      pointer-events: none;
+      border-radius: 14px;
+    }
+    .display-prev {
+      min-height: 22px;
+      text-align: right;
+      font-size: 1rem;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .display-curr {
+      text-align: right;
+      font-size: 2.6rem;
+      color: var(--amber-glow);
+      letter-spacing: 2px;
+      line-height: 1.15;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-shadow:
+        0 0 10px var(--glow-amber),
+        0 0 30px rgba(200,168,75,0.3);
+      transition: text-shadow 0.15s;
+    }
+    .display-curr.flash {
+      text-shadow:
+        0 0 20px var(--amber-glow),
+        0 0 50px var(--amber-glow),
+        0 0 80px rgba(200,168,75,0.6);
+    }
+
+    /* ── Button Grid ──────────────────────────────────────────── */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    /* ── Base Button ──────────────────────────────────────────── */
+    .btn {
+      position: relative;
+      height: 62px;
+      border: none;
+      border-radius: 12px;
+      font-family: 'VT323', monospace;
+      font-size: 1.5rem;
+      letter-spacing: 1px;
+      cursor: pointer;
+      outline: none;
+      overflow: hidden;
+      transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease,
+        filter 0.1s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ripple */
+    .btn::after {
+      content: '';
+      position: absolute;
+      inset: 50% 50%;
+      background: rgba(255,255,255,0.25);
+      border-radius: 50%;
+      opacity: 0;
+      transition: inset 0.4s ease, opacity 0.4s ease;
+    }
+    .btn.ripple::after {
+      inset: -20% -20%;
+      opacity: 0;
+      transition: inset 0.5s ease, opacity 0.5s ease;
+    }
+
+    /* -- Number buttons (stone tablet look) ---- */
+    .btn-num {
+      background:
+        linear-gradient(145deg, #2e5230 0%, #1e3c22 50%, #162c18 100%);
+      color: var(--text-bright);
+      box-shadow:
+        0 4px 0 #0d1a0f,
+        0 6px 12px var(--shadow-dark),
+        inset 0 1px 0 rgba(106,179,112,0.25),
+        inset 0 -1px 0 rgba(0,0,0,0.4);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    }
+    .btn-num:hover {
+      background: linear-gradient(145deg, #3a6b3e 0%, #2a5030 50%, #1e3c22 100%);
+      filter: brightness(1.1);
+    }
+    .btn-num:active, .btn-num.pressed {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 #0d1a0f,
+        0 2px 6px var(--shadow-dark),
+        inset 0 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* -- Operator buttons (amber/bone) ---------- */
+    .btn-op {
+      background:
+        linear-gradient(145deg, #b8962a 0%, #8a6e1a 50%, #6b5412 100%);
+      color: var(--jungle-deep);
+      box-shadow:
+        0 4px 0 #4a3808,
+        0 6px 12px rgba(0,0,0,0.5),
+        inset 0 1px 0 rgba(255,220,100,0.4),
+        inset 0 -1px 0 rgba(0,0,0,0.3);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+    .btn-op:hover {
+      filter: brightness(1.15);
+    }
+    .btn-op:active, .btn-op.pressed {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 #4a3808,
+        0 2px 6px rgba(0,0,0,0.5),
+        inset 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    /* -- Equals button (lava red) --------------- */
+    .btn-eq {
+      background:
+        linear-gradient(145deg, #c0392b 0%, #922c22 50%, #6b1f18 100%);
+      color: #fff;
+      box-shadow:
+        0 4px 0 #3a1008,
+        0 6px 14px rgba(192,57,43,0.4),
+        inset 0 1px 0 rgba(255,120,100,0.4),
+        inset 0 -1px 0 rgba(0,0,0,0.3);
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+      grid-row: span 2;
+      height: auto;
+      font-size: 2rem;
+    }
+    .btn-eq:hover {
+      filter: brightness(1.15);
+      box-shadow:
+        0 4px 0 #3a1008,
+        0 6px 20px rgba(231,76,60,0.6),
+        inset 0 1px 0 rgba(255,120,100,0.4);
+    }
+    .btn-eq:active, .btn-eq.pressed {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 #3a1008,
+        0 2px 8px rgba(192,57,43,0.5),
+        inset 0 2px 5px rgba(0,0,0,0.5);
+    }
+
+    /* -- Function buttons (AC, %, DEL) ---------- */
+    .btn-fn {
+      background:
+        linear-gradient(145deg, #3d5e3f 0%, #2a4a2c 50%, #1e3820 100%);
+      color: var(--amber-light);
+      box-shadow:
+        0 4px 0 #0d1a0f,
+        0 6px 12px var(--shadow-dark),
+        inset 0 1px 0 rgba(200,169,75,0.25),
+        inset 0 -1px 0 rgba(0,0,0,0.4);
+    }
+    .btn-fn:hover { filter: brightness(1.12); }
+    .btn-fn:active, .btn-fn.pressed {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 #0d1a0f,
+        0 2px 6px var(--shadow-dark),
+        inset 0 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* wide zero */
+    .btn-zero { grid-column: span 2; }
+
+    /* ── Shake animation on error ─────────────────────────────── */
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      15%      { transform: translateX(-8px); }
+      30%      { transform: translateX(8px); }
+      45%      { transform: translateX(-6px); }
+      60%      { transform: translateX(6px); }
+      75%      { transform: translateX(-3px); }
+      90%      { transform: translateX(3px); }
+    }
+    .shake { animation: shake 0.5s ease; }
+
+    /* ── Footprint strip ──────────────────────────────────────── */
+    .footprints {
+      font-size: 0.9rem;
+      letter-spacing: 6px;
+      color: var(--moss);
+      text-align: center;
+      margin-top: 4px;
+      animation: fadePrints 3s ease-in-out infinite alternate;
+    }
+    @keyframes fadePrints {
+      0%   { opacity: 0.3; letter-spacing: 4px; }
+      100% { opacity: 0.7; letter-spacing: 8px; }
+    }
+
+    /* ── Tooltip on hover ─────────────────────────────────────── */
+    .btn[data-tip]::before {
+      content: attr(data-tip);
+      position: absolute;
+      top: -30px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.85);
+      color: var(--amber-light);
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 20;
+    }
+    .btn[data-tip]:hover::before { opacity: 1; }
+
+    /* ── Responsive ───────────────────────────────────────────── */
+    @media (max-width: 400px) {
+      .calculator { width: 95vw; padding: 18px 14px 14px; }
+      .dino-walk-track { width: 95vw; }
+      .btn { height: 54px; font-size: 1.3rem; }
+      .display-curr { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fireflies injected by JS -->
+  <!-- Falling leaves injected by JS -->
+
+  <div class="app">
+
+    <!-- Walking dinosaur -->
+    <div class="dino-walk-track">
+      <div class="dino-walker"><span>🦕</span></div>
+    </div>
+
+    <!-- Calculator card -->
+    <div class="calculator" id="calc">
+
+      <!-- Header -->
+      <div class="header">
+        <div class="header-logo">🦖</div>
+        <div class="header-title">DinoCalc</div>
+        <div class="header-sub">⋯ Prehistoric Precision ⋯</div>
+      </div>
+
+      <!-- Display -->
+      <div class="display-wrap">
+        <div class="display-prev" id="displayPrev">&nbsp;</div>
+        <div class="display-curr" id="displayCurr">0</div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="btn-grid">
+        <!-- Row 1 -->
+        <button class="btn btn-fn"  id="btnAC"  data-tip="All Clear"   onclick="pressAC()">AC</button>
+        <button class="btn btn-fn"  id="btnSign"               data-tip="Toggle sign"   onclick="pressSign()">+/-</button>
+        <button class="btn btn-fn"  id="btnPct"                data-tip="Percentage"    onclick="pressPct()">%</button>
+        <button class="btn btn-op"  id="btnDiv"  data-action="÷"       onclick="pressOp('÷')">÷</button>
+
+        <!-- Row 2 -->
+        <button class="btn btn-num" onclick="pressNum('7')">7</button>
+        <button class="btn btn-num" onclick="pressNum('8')">8</button>
+        <button class="btn btn-num" onclick="pressNum('9')">9</button>
+        <button class="btn btn-op"  data-action="×" onclick="pressOp('×')">×</button>
+
+        <!-- Row 3 -->
+        <button class="btn btn-num" onclick="pressNum('4')">4</button>
+        <button class="btn btn-num" onclick="pressNum('5')">5</button>
+        <button class="btn btn-num" onclick="pressNum('6')">6</button>
+        <button class="btn btn-op"  data-action="−" onclick="pressOp('−')">−</button>
+
+        <!-- Row 4 -->
+        <button class="btn btn-num" onclick="pressNum('1')">1</button>
+        <button class="btn btn-num" onclick="pressNum('2')">2</button>
+        <button class="btn btn-num" onclick="pressNum('3')">3</button>
+        <button class="btn btn-op"  data-action="+" onclick="pressOp('+')">+</button>
+
+        <!-- Row 5 -->
+        <button class="btn btn-num btn-zero" onclick="pressNum('0')">0</button>
+        <button class="btn btn-num"          onclick="pressDot()">.</button>
+        <button class="btn btn-eq"           id="btnEq" onclick="pressEq()">🦴</button>
+
+        <!-- DEL spans col 1–3 of a ghost row but we wedge it differently -->
+        <!-- Actually we add DEL as a 4th in row 5's col-4 slot below -->
+      </div>
+
+      <!-- Extra row: DEL -->
+      <div style="margin-top:10px;">
+        <button class="btn btn-fn" style="width:100%;height:46px;font-size:1.3rem;" data-tip="Backspace" onclick="pressDel()">⌫  DEL</button>
+      </div>
+
+    </div><!-- /.calculator -->
+
+    <!-- Footprints -->
+    <div class="footprints">🐾 🐾 🐾 🐾 🐾</div>
+
+  </div><!-- /.app -->
+
+  <script>
+    /* ── State ──────────────────────────────────────────────── */
+    let currentVal  = '0';
+    let prevVal     = '';
+    let operator    = null;
+    let waitingNext = false;
+    let justEvaled  = false;
+
+    /* ── DOM refs ───────────────────────────────────────────── */
+    const dCurr = document.getElementById('displayCurr');
+    const dPrev = document.getElementById('displayPrev');
+    const btnAC = document.getElementById('btnAC');
+
+    /* ── Display helpers ────────────────────────────────────── */
+    function formatNum(str) {
+      if (str === 'Error') return str;
+      // handle leading minus
+      const neg   = str.startsWith('-');
+      const clean = neg ? str.slice(1) : str;
+      const parts = clean.split('.');
+      // Add thousand separators to integer part only
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      return (neg ? '-' : '') + parts.join('.');
+    }
+
+    function updateDisplay() {
+      dCurr.textContent = formatNum(currentVal);
+      dPrev.textContent = prevVal ? prevVal + ' ' + (operator || '') : '\u00a0';
+      btnAC.textContent = (currentVal !== '0' || prevVal) ? 'C' : 'AC';
+    }
+
+    function flashDisplay() {
+      dCurr.classList.remove('flash');
+      void dCurr.offsetWidth;          // reflow
+      dCurr.classList.add('flash');
+      setTimeout(() => dCurr.classList.remove('flash'), 300);
+    }
+
+    function shakeDisplay() {
+      const w = document.getElementById('calc');
+      w.classList.remove('shake');
+      void w.offsetWidth;
+      w.classList.add('shake');
+      setTimeout(() => w.classList.remove('shake'), 500);
+    }
+
+    /* ── Button press visual feedback ───────────────────────── */
+    function rippleBtn(btn) {
+      btn.classList.add('ripple', 'pressed');
+      setTimeout(() => btn.classList.remove('ripple', 'pressed'), 400);
+    }
+
+    /* ── Calculator logic ───────────────────────────────────── */
+    function pressNum(n) {
+      const btn = event.currentTarget;
+      rippleBtn(btn);
+
+      if (waitingNext || justEvaled) {
+        currentVal  = n;
+        waitingNext = false;
+        justEvaled  = false;
+      } else {
+        if (currentVal === '0' && n !== '.') {
+          currentVal = n;
+        } else if (currentVal.replace('-','').replace('.','').length < 12) {
+          currentVal += n;
+        }
+      }
+      updateDisplay();
+    }
+
+    function pressDot() {
+      const btn = event.currentTarget;
+      rippleBtn(btn);
+
+      if (waitingNext || justEvaled) {
+        currentVal  = '0.';
+        waitingNext = false;
+        justEvaled  = false;
+      } else if (!currentVal.includes('.')) {
+        currentVal += '.';
+      }
+      updateDisplay();
+    }
+
+    function pressOp(op) {
+      const btn = event.currentTarget;
+      rippleBtn(btn);
+
+      const cur = parseFloat(currentVal);
+
+      if (operator && !waitingNext) {
+        const result = compute(parseFloat(prevVal), cur, operator);
+        if (result === null) { errorState(); return; }
+        prevVal     = String(result);
+        currentVal  = String(result);
+      } else {
+        prevVal = currentVal;
+      }
+
+      operator    = op;
+      waitingNext = true;
+      justEvaled  = false;
+      updateDisplay();
+    }
+
+    function pressEq() {
+      const btn = document.getElementById('btnEq');
+      rippleBtn(btn);
+
+      if (!operator) return;
+
+      const a      = parseFloat(prevVal);
+      const b      = parseFloat(currentVal);
+      const result = compute(a, b, operator);
+
+      if (result === null) { errorState(); return; }
+
+      const resultStr = String(result);
+      dPrev.textContent = prevVal + ' ' + operator + ' ' + currentVal + ' =';
+      currentVal  = resultStr;
+      prevVal     = '';
+      operator    = null;
+      waitingNext = false;
+      justEvaled  = true;
+
+      dCurr.textContent = formatNum(currentVal);
+      flashDisplay();
+      playTRexRoar();
+    }
+
+    function compute(a, b, op) {
+      switch (op) {
+        case '+': return roundResult(a + b);
+        case '−': return roundResult(a - b);
+        case '×': return roundResult(a * b);
+        case '÷':
+          if (b === 0) return null;
+          return roundResult(a / b);
+      }
+      return null;
+    }
+
+    function roundResult(n) {
+      // Avoid floating point noise
+      return parseFloat(n.toPrecision(12));
+    }
+
+    function pressAC() {
+      const btn = document.getElementById('btnAC');
+      rippleBtn(btn);
+
+      currentVal  = '0';
+      prevVal     = '';
+      operator    = null;
+      waitingNext = false;
+      justEvaled  = false;
+      updateDisplay();
+    }
+
+    function pressSign() {
+      const btn = event.currentTarget;
+      rippleBtn(btn);
+      if (currentVal === '0' || currentVal === 'Error') return;
+      currentVal = currentVal.startsWith('-')
+        ? currentVal.slice(1)
+        : '-' + currentVal;
+      updateDisplay();
+    }
+
+    function pressPct() {
+      const btn = event.currentTarget;
+      rippleBtn(btn);
+      const v = parseFloat(currentVal);
+      if (isNaN(v)) return;
+      currentVal = String(roundResult(v / 100));
+      updateDisplay();
+    }
+
+    function pressDel() {
+      const btn = event.currentTarget;
+      rippleBtn(btn);
+      if (currentVal === 'Error') { pressAC(); return; }
+      if (currentVal.length <= 1 || (currentVal.length === 2 && currentVal.startsWith('-'))) {
+        currentVal = '0';
+      } else {
+        currentVal = currentVal.slice(0, -1);
+      }
+      updateDisplay();
+    }
+
+    function errorState() {
+      currentVal  = 'Error';
+      prevVal     = '';
+      operator    = null;
+      waitingNext = false;
+      justEvaled  = false;
+      dCurr.textContent = '🦖 Error!';
+      dPrev.textContent  = 'Cannot divide by 0';
+      shakeDisplay();
+    }
+
+    /* ── Keyboard support ───────────────────────────────────── */
+    document.addEventListener('keydown', e => {
+      if (e.key >= '0' && e.key <= '9') pressNumKey(e.key);
+      else if (e.key === '.')                pressDot();
+      else if (e.key === '+')               pressOpKey('+');
+      else if (e.key === '-')               pressOpKey('−');
+      else if (e.key === '*')               pressOpKey('×');
+      else if (e.key === '/')             { e.preventDefault(); pressOpKey('÷'); }
+      else if (e.key === 'Enter' || e.key === '=') pressEq();
+      else if (e.key === 'Backspace')       pressDel();
+      else if (e.key === 'Escape')          pressAC();
+      else if (e.key === '%')               pressPct();
+    });
+
+    function pressNumKey(n) {
+      // simulate click without needing event.currentTarget
+      const fakeEvt = { currentTarget: document.createElement('button') };
+      document.querySelectorAll('.btn-num').forEach(b => {
+        if (b.textContent.trim() === n) rippleBtn(b);
+      });
+      if (waitingNext || justEvaled) {
+        currentVal  = n;
+        waitingNext = false;
+        justEvaled  = false;
+      } else {
+        if (currentVal === '0' && n !== '.') currentVal = n;
+        else if (currentVal.replace('-','').replace('.','').length < 12) currentVal += n;
+      }
+      updateDisplay();
+    }
+
+    function pressOpKey(op) {
+      document.querySelectorAll('.btn-op').forEach(b => {
+        if (b.dataset.action === op) rippleBtn(b);
+      });
+      const cur = parseFloat(currentVal);
+      if (operator && !waitingNext) {
+        const result = compute(parseFloat(prevVal), cur, operator);
+        if (result === null) { errorState(); return; }
+        prevVal    = String(result);
+        currentVal = String(result);
+      } else {
+        prevVal = currentVal;
+      }
+      operator    = op;
+      waitingNext = true;
+      justEvaled  = false;
+      updateDisplay();
+    }
+
+    /* ── Fireflies ──────────────────────────────────────────── */
+    function spawnFirefly() {
+      const f = document.createElement('div');
+      f.className = 'firefly';
+      const x  = Math.random() * 100;
+      const y  = Math.random() * 100;
+      const dx = (Math.random() - 0.5) * 300;
+      const dy = (Math.random() - 0.5) * 300;
+      const dur = 4 + Math.random() * 6;
+      f.style.cssText = `left:${x}vw; top:${y}vh;
+        --dx:${dx}px; --dy:${dy}px;
+        animation-duration:${dur}s;
+        animation-delay:${Math.random() * dur}s`;
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), dur * 1000 * 1.5);
+    }
+    for (let i = 0; i < 18; i++) setTimeout(spawnFirefly, i * 600);
+    setInterval(spawnFirefly, 1200);
+
+    /* ── Falling leaves ─────────────────────────────────────── */
+    const leafEmojis = ['🍃','🌿','🍂'];
+    function spawnLeaf() {
+      const l = document.createElement('div');
+      l.className = 'leaf-fall';
+      l.textContent = leafEmojis[Math.floor(Math.random() * leafEmojis.length)];
+      const x   = Math.random() * 100;
+      const dur = 6 + Math.random() * 8;
+      l.style.cssText = `left:${x}vw; top:-40px;
+        animation-duration:${dur}s;
+        animation-delay:${Math.random() * 4}s`;
+      document.body.appendChild(l);
+      setTimeout(() => l.remove(), (dur + 4) * 1000);
+    }
+    for (let i = 0; i < 8; i++) setTimeout(spawnLeaf, i * 1000);
+    setInterval(spawnLeaf, 2200);
+
+    /* ── T-Rex Roar Sound (Web Audio API) ──────────────────── */
+    function playTRexRoar() {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+      // Layer 1: deep body roar
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(80, ctx.currentTime);
+      osc1.frequency.exponentialRampToValueAtTime(35, ctx.currentTime + 0.6);
+      gain1.gain.setValueAtTime(0.6, ctx.currentTime);
+      gain1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+      osc1.connect(gain1); gain1.connect(ctx.destination);
+      osc1.start(); osc1.stop(ctx.currentTime + 0.8);
+
+      // Layer 2: mid growl
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'square';
+      osc2.frequency.setValueAtTime(160, ctx.currentTime);
+      osc2.frequency.exponentialRampToValueAtTime(60, ctx.currentTime + 0.5);
+      gain2.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
+      osc2.connect(gain2); gain2.connect(ctx.destination);
+      osc2.start(); osc2.stop(ctx.currentTime + 0.7);
+
+      // Layer 3: high screech at start
+      const osc3 = ctx.createOscillator();
+      const gain3 = ctx.createGain();
+      osc3.type = 'sawtooth';
+      osc3.frequency.setValueAtTime(400, ctx.currentTime);
+      osc3.frequency.exponentialRampToValueAtTime(120, ctx.currentTime + 0.25);
+      gain3.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain3.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      osc3.connect(gain3); gain3.connect(ctx.destination);
+      osc3.start(); osc3.stop(ctx.currentTime + 0.3);
+
+      // Layer 4: noise rumble
+      const bufferSize = ctx.sampleRate * 0.6;
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1);
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const noiseFilter = ctx.createBiquadFilter();
+      noiseFilter.type = 'lowpass';
+      noiseFilter.frequency.value = 200;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.15, ctx.currentTime);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+      noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(ctx.destination);
+      noise.start(); noise.stop(ctx.currentTime + 0.6);
+    }
+
+    /* ── Init ───────────────────────────────────────────────── */
+    updateDisplay();
+</script>
+</body>
+</html>
